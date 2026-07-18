@@ -1,0 +1,4 @@
+# Optional math OCR support:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-math.txt
+pix2tex>=0.1.4
