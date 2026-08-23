@@ -2,6 +2,15 @@
 
 **Text extraction & cleanup tool for Linux and Windows.**
 
+## Download ClipFix
+
+> **Latest stable release: [ClipFix v1.1.1](https://github.com/wizard142/clipfix/releases/tag/v1.1.1)**
+>
+> **[Download for Windows](https://github.com/wizard142/clipfix/releases/download/v1.1.1/clipfix-windows-x86_64.zip)** · **[Download for Linux](https://github.com/wizard142/clipfix/releases/download/v1.1.1/clipfix-linux-x86_64.tar.gz)**
+>
+> Extract the download and launch `ClipFix` (`ClipFix.exe` on Windows). Python is not required.
+
+
 Text from PDFs, images, websites and ebooks often doesn't copy cleanly — line
 breaks land mid-sentence, encoding gets mangled (`â€™` instead of `'`), or the
 text can't be selected at all. ClipFix fixes all of that:
