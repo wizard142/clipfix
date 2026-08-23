@@ -16,8 +16,8 @@ from PyQt6.QtCore import Qt, QSettings, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
+    QApplication, QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
     QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QStatusBar,
     QSystemTrayIcon, QVBoxLayout, QWidget,
 )
@@ -84,7 +84,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("ClipFix")
         self.setWindowIcon(_app_icon())
-        self.resize(1080, 680)
+        self.resize(1160, 740)
+        self.setMinimumSize(920, 620)
 
         self.settings = QSettings("ClipFix", "ClipFix")
         self.history = History()
@@ -127,22 +128,37 @@ class MainWindow(QMainWindow):
         outer.setSpacing(0)
 
         splitter = QSplitter()
+        splitter.setHandleWidth(1)
         outer.addWidget(splitter)
 
         # ---------- Sidebar ----------
         side = QFrame(objectName="Sidebar")
         sv = QVBoxLayout(side)
-        sv.setContentsMargins(12, 14, 12, 10)
-        sv.setSpacing(8)
+        sv.setContentsMargins(18, 20, 18, 16)
+        sv.setSpacing(12)
 
         brand_box = QVBoxLayout()
-        brand_box.setSpacing(0)
-        brand_box.addWidget(QLabel("⚡ ClipFix", objectName="Brand"))
-        brand_box.addWidget(QLabel("clean text · OCR · history", objectName="BrandSub"))
+        brand_box.setSpacing(2)
+        brand_box.addWidget(QLabel("ClipFix", objectName="Brand"))
+        brand_box.addWidget(QLabel("TEXT, UNSTUCK.", objectName="BrandSub"))
         sv.addLayout(brand_box)
 
+        side_divider = QFrame(objectName="Divider")
+        side_divider.setFrameShape(QFrame.Shape.HLine)
+        sv.addWidget(side_divider)
+
+        self.sidebar_snip = QPushButton("Screen snip", objectName="SidebarAction")
+        self.sidebar_snip.setToolTip("Capture any text on screen")
+        self.sidebar_snip.clicked.connect(self.start_snip)
+        sv.addWidget(self.sidebar_snip)
+        sv.addWidget(QLabel("Shortcut  ·  Ctrl + Shift + X", objectName="ShortcutHint"))
+
+        sv.addSpacing(8)
+        sv.addWidget(QLabel("RECENT", objectName="SectionLabel"))
+
         self.search = QLineEdit(objectName="Search")
-        self.search.setPlaceholderText("Search history…")
+        self.search.setPlaceholderText("Search history")
+        self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._reload_history)
         sv.addWidget(self.search)
 
@@ -155,96 +171,133 @@ class MainWindow(QMainWindow):
         self.hist_list.itemDoubleClicked.connect(self._copy_history_item)
         sv.addWidget(self.hist_list, 1)
 
-        # ---------- theme bar ----------
-        theme_row = QHBoxLayout()
-        theme_row.addWidget(QLabel("🎨"))
-        self.theme_combo = QComboBox()
+        sv.addWidget(QLabel("APPEARANCE", objectName="SectionLabel"))
+        self.theme_combo = QComboBox(objectName="ThemePicker")
         self.theme_combo.addItems(themes.names())
-        self.theme_combo.setToolTip("Pick a theme")
-        theme_row.addWidget(self.theme_combo, 1)
-        sv.addLayout(theme_row)
+        self.theme_combo.setToolTip("Change the application theme")
+        sv.addWidget(self.theme_combo)
 
-        clear_btn = QPushButton("Clear unpinned", objectName="Ghost")
+        clear_btn = QPushButton("Clear unpinned history", objectName="Ghost")
         clear_btn.clicked.connect(self._clear_history)
         sv.addWidget(clear_btn)
 
         splitter.addWidget(side)
 
-        # ---------- Main ----------
-        main = QWidget()
+        # ---------- Main workspace ----------
+        main = QWidget(objectName="Workspace")
         mv = QVBoxLayout(main)
-        mv.setContentsMargins(16, 14, 16, 10)
-        mv.setSpacing(8)
+        mv.setContentsMargins(28, 24, 28, 18)
+        mv.setSpacing(12)
 
-        in_title = QLabel("MESSY INPUT — paste text or drop an image")
-        in_title.setProperty("class", "paneTitle")
-        mv.addWidget(in_title)
+        hero = QHBoxLayout()
+        hero_copy = QVBoxLayout()
+        hero_copy.setSpacing(3)
+        hero_copy.addWidget(QLabel("Turn any text into usable text.", objectName="HeroTitle"))
+        hero_copy.addWidget(QLabel(
+            "Paste it, capture it, or drop an image. ClipFix cleans the rest.",
+            objectName="HeroSub",
+        ))
+        hero.addLayout(hero_copy, 1)
+        self.new_capture_btn = QPushButton("New capture", objectName="Secondary")
+        self.new_capture_btn.setToolTip("Clear the workspace and begin a new capture")
+        self.new_capture_btn.clicked.connect(self.start_fresh)
+        hero.addWidget(self.new_capture_btn, 0, Qt.AlignmentFlag.AlignTop)
+        self.status_chip = QLabel("Ready", objectName="StatusChip")
+        hero.addWidget(self.status_chip, 0, Qt.AlignmentFlag.AlignTop)
+        mv.addLayout(hero)
+
+        action_bar = QFrame(objectName="ActionBar")
+        av = QHBoxLayout(action_bar)
+        av.setContentsMargins(12, 12, 12, 12)
+        av.setSpacing(8)
+        self.snip_btn = QPushButton("Screen snip", objectName="Primary")
+        self.snip_btn.setToolTip("Capture and copy text from anywhere on your screen")
+        self.snip_btn.clicked.connect(self.start_snip)
+        self.paste_btn = QPushButton("Paste & clean", objectName="Secondary")
+        self.paste_btn.clicked.connect(self.paste_and_clean)
+        self.open_image_btn = QPushButton("Open image", objectName="Secondary")
+        self.open_image_btn.setToolTip("Extract text from an image or screenshot")
+        self.open_image_btn.clicked.connect(self._choose_image)
+        self.math_btn = QPushButton("Math mode", objectName="MathMode")
+        self.math_btn.setCheckable(True)
+        self.math_btn.setToolTip(
+            "Read snips and images as equations and copy them as LaTeX."
+        )
+        av.addWidget(self.snip_btn)
+        av.addWidget(self.paste_btn)
+        av.addWidget(self.open_image_btn)
+        av.addStretch(1)
+        av.addWidget(self.math_btn)
+        mv.addWidget(action_bar)
+
+        input_header = QHBoxLayout()
+        input_header.addWidget(QLabel("INPUT", objectName="PaneTitle"))
+        input_header.addStretch(1)
+        input_header.addWidget(QLabel("Paste text or drop an image", objectName="PaneHint"))
+        mv.addLayout(input_header)
 
         self.input = DropTextEdit(
-            "Paste broken text here (Ctrl+V)…\n\n"
-            "…or drag an image / screenshot into this box to OCR it.\n"
-            "…or press Ctrl+Shift+X to snip text straight from your screen."
+            "Paste hard-to-copy text here…\n\n"
+            "You can also drop a screenshot or image here."
         )
+        self.input.setObjectName("InputEditor")
+        self.input.setMinimumHeight(170)
         self.input.imageDropped.connect(self._ocr_file)
         mv.addWidget(self.input, 3)
 
-        opts = QHBoxLayout()
+        options_card = QFrame(objectName="OptionsCard")
+        ov = QHBoxLayout(options_card)
+        ov.setContentsMargins(12, 8, 12, 8)
+        ov.setSpacing(14)
+        ov.addWidget(QLabel("CLEANUP", objectName="OptionsTitle"))
         self.opt_boxes: dict[str, QCheckBox] = {}
         for key in ("encoding", "linebreaks", "whitespace", "quotes", "urls"):
             cb = QCheckBox(cleaner.STEP_LABELS[key].replace("&", "&&"))
             cb.setChecked(key in cleaner.DEFAULT_STEPS)
             self.opt_boxes[key] = cb
-            opts.addWidget(cb)
-        opts.addStretch(1)
-        mv.addLayout(opts)
+            ov.addWidget(cb)
+        ov.addStretch(1)
+        mv.addWidget(options_card)
 
-        actions = QHBoxLayout()
-        clean_btn = QPushButton("✨ Clean it   (Ctrl+Enter)", objectName="Primary")
-        clean_btn.clicked.connect(self.clean_now)
-        paste_btn = QPushButton("📋 Paste && clean")
-        paste_btn.clicked.connect(self.paste_and_clean)
-        snip_btn = QPushButton("✂ Snip screen (Ctrl+Shift+X)")
-        snip_btn.clicked.connect(self.start_snip)
-        self.math_btn = QPushButton("∑ Math mode: OFF")
-        self.math_btn.setCheckable(True)
-        self.math_btn.setToolTip(
-            "When ON, snips and dropped images are read as MATH and\n"
-            "converted to LaTeX — perfect for equations, fractions,\n"
-            "integrals… Paste the result straight into any AI assistant."
-        )
-        # (restored state is applied at the end of _build_ui, after the
-        #  status bar exists — the toggled signal needs it)
-        actions.addWidget(clean_btn)
-        actions.addWidget(paste_btn)
-        actions.addWidget(snip_btn)
-        actions.addWidget(self.math_btn)
-        actions.addStretch(1)
-        mv.addLayout(actions)
+        result_header = QHBoxLayout()
+        result_header.addWidget(QLabel("RESULT", objectName="PaneTitle"))
+        result_header.addStretch(1)
+        self.result_hint = QLabel("Cleaned text appears here", objectName="PaneHint")
+        result_header.addWidget(self.result_hint)
+        mv.addLayout(result_header)
 
-        out_title = QLabel("CLEAN OUTPUT")
-        out_title.setProperty("class", "paneTitle")
-        mv.addWidget(out_title)
-
-        self.output = QPlainTextEdit()
-        self.output.setPlaceholderText("Cleaned text appears here…")
+        self.output = QPlainTextEdit(objectName="OutputEditor")
+        self.output.setPlaceholderText("Your cleaned text will appear here.")
+        self.output.setMinimumHeight(170)
         mv.addWidget(self.output, 3)
 
         out_actions = QHBoxLayout()
-        copy_btn = QPushButton("⧉ Copy result", objectName="Primary")
-        copy_btn.clicked.connect(self.copy_result)
-        save_btn = QPushButton("＋ Save to history")
+        self.copy_btn = QPushButton("Copy", objectName="Primary")
+        self.copy_btn.setToolTip("Copy result to clipboard (Ctrl+Shift+C)")
+        self.copy_btn.clicked.connect(self.copy_result)
+        save_btn = QPushButton("Save capture", objectName="Secondary")
+        save_btn.setToolTip("Save this capture to History")
         save_btn.clicked.connect(self.save_result)
-        out_actions.addWidget(copy_btn)
+        clear_btn = QPushButton("Clear", objectName="GhostAction")
+        clear_btn.setToolTip("Clear the current capture without saving")
+        clear_btn.clicked.connect(self.clear_workspace)
+        clean_btn = QPushButton("Clean text", objectName="GhostAction")
+        clean_btn.setToolTip("Clean the input text (Ctrl+Enter)")
+        clean_btn.clicked.connect(self.clean_now)
+        out_actions.addWidget(self.copy_btn)
         out_actions.addWidget(save_btn)
+        out_actions.addWidget(clear_btn)
         out_actions.addStretch(1)
+        out_actions.addWidget(clean_btn)
         mv.addLayout(out_actions)
 
         splitter.addWidget(main)
-        splitter.setSizes([300, 780])
+        splitter.setSizes([282, 878])
         splitter.setCollapsible(1, False)
 
         self.status = QStatusBar()
         self.setStatusBar(self.status)
+        self.status.messageChanged.connect(self._update_status_chip)
 
         QShortcut(QKeySequence("Ctrl+Return"), self, activated=self.clean_now)
         QShortcut(QKeySequence("Ctrl+Shift+C"), self, activated=self.copy_result)
@@ -310,6 +363,27 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------- actions
 
+    def _update_status_chip(self, message: str) -> None:
+        """Keep the visible workspace status short while retaining full detail below."""
+        text = message.lower()
+        if not message or text.startswith("ready"):
+            label = "Ready"
+        elif "copied" in text:
+            label = "Copied"
+        elif "saved" in text:
+            label = "Saved"
+        elif "ocr" in text or "reading" in text:
+            label = "Reading"
+        elif "cleaned" in text:
+            label = "Cleaned"
+        elif "cancel" in text:
+            label = "Cancelled"
+        elif "failed" in text or "unavailable" in text:
+            label = "Needs attention"
+        else:
+            label = "Working"
+        self.status_chip.setText(label)
+
     def _steps(self) -> tuple[str, ...]:
         return tuple(k for k, cb in self.opt_boxes.items() if cb.isChecked())
 
@@ -320,6 +394,7 @@ class MainWindow(QMainWindow):
             return
         result = cleaner.clean(raw, self._steps())
         self.output.setPlainText(result)
+        self.result_hint.setText("Ready to copy")
         self.status.showMessage("Cleaned  ·  " + cleaner.stats(raw, result))
 
     def paste_and_clean(self) -> None:
@@ -337,16 +412,68 @@ class MainWindow(QMainWindow):
         if save:
             self.history.add(text, "clean")
             self._reload_history()
-        self.status.showMessage("✔ Copied to clipboard" + ("  ·  saved to history" if save else ""))
+        self.result_hint.setText("Copied to clipboard")
+        self.status.showMessage("Copied to clipboard" + ("  ·  saved to history" if save else ""))
 
-    def save_result(self) -> None:
-        text = self.output.toPlainText()
-        if not text.strip():
+    def _capture_text(self) -> str:
+        """Return the useful text in the workspace, favouring the cleaned result."""
+        output = self.output.toPlainText().strip()
+        return output or self.input.toPlainText().strip()
+
+    def save_result(self) -> bool:
+        """Save the current capture, whether it has been cleaned yet or not."""
+        text = self._capture_text()
+        if not text:
             self.status.showMessage("Nothing to save yet")
-            return
+            return False
         self.history.add(text, "manual")
         self._reload_history()
-        self.status.showMessage("✔ Saved to history")
+        self.result_hint.setText("Saved to History")
+        self.status.showMessage("Saved to History")
+        return True
+
+    def clear_workspace(self) -> None:
+        """Clear capture text while keeping the user's cleanup preferences intact."""
+        self.input.clear()
+        self.output.clear()
+        self.result_hint.setText("Cleaned text appears here")
+        self.status.showMessage("Workspace cleared")
+        self.input.setFocus()
+
+    def start_fresh(self) -> None:
+        """Offer to save the active capture before starting over."""
+        if not self._capture_text():
+            self.clear_workspace()
+            return
+
+        prompt = QMessageBox(self)
+        prompt.setIcon(QMessageBox.Icon.Question)
+        prompt.setWindowTitle("Start a fresh capture?")
+        prompt.setText("Would you like to save the current capture first?")
+        prompt.setInformativeText(
+            "Saved captures stay available in History. Your cleanup settings will stay as they are."
+        )
+        save_btn = prompt.addButton("Save & start fresh", QMessageBox.ButtonRole.AcceptRole)
+        discard_btn = prompt.addButton("Start fresh", QMessageBox.ButtonRole.DestructiveRole)
+        prompt.addButton(QMessageBox.StandardButton.Cancel)
+        prompt.setDefaultButton(save_btn)
+        prompt.exec()
+
+        chosen = prompt.clickedButton()
+        if chosen is save_btn:
+            if not self.save_result():
+                return
+        elif chosen is not discard_btn:
+            return
+        self.clear_workspace()
+        self.status.showMessage("Ready for a new capture")
+
+    def _choose_image(self) -> None:
+        """Open a local image for OCR without requiring drag and drop."""
+        image_filter = "Images (" + " ".join(f"*{ext}" for ext in IMAGE_EXTS) + ")"
+        path, _ = QFileDialog.getOpenFileName(self, "Choose an image", "", image_filter)
+        if path:
+            self._ocr_file(path)
 
     # ---------------------------------------------------------------- OCR
 
@@ -366,7 +493,7 @@ class MainWindow(QMainWindow):
             else:
                 QMessageBox.information(self, "Math OCR not installed", mathocr.INSTALL_HINT)
             return
-        self.math_btn.setText("∑ Math mode: ON" if on else "∑ Math mode: OFF")
+        self.math_btn.setText("Math mode: on" if on else "Math mode")
         self.settings.setValue("math_mode", "true" if on else "false")
         if on and self.settings.value("math_tip_shown", "false") != "true":
             self.settings.setValue("math_tip_shown", "true")
@@ -517,14 +644,17 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ history
 
-    _SOURCE_ICON = {"clean": "✨", "ocr": "🖼", "snip": "✂", "manual": "＋", "math": "∑"}
+    _SOURCE_LABEL = {
+        "clean": "Cleaned text", "ocr": "Image OCR", "snip": "Screen snip",
+        "manual": "Saved result", "math": "Math OCR",
+    }
 
     def _reload_history(self) -> None:
         self.hist_list.clear()
         for item in self.history.all(self.search.text()):
-            icon = self._SOURCE_ICON.get(item.source, "•")
-            pin = "📌 " if item.pinned else ""
-            li = QListWidgetItem(f"{pin}{icon}  {item.preview}\n{item.when}")
+            source = self._SOURCE_LABEL.get(item.source, "ClipFix")
+            pin = "Pinned · " if item.pinned else ""
+            li = QListWidgetItem(f"{pin}{source}\n{item.preview}\n{item.when}")
             li.setData(Qt.ItemDataRole.UserRole, item.id)
             li.setToolTip(item.text[:600])
             self.hist_list.addItem(li)

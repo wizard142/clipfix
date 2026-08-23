@@ -31,48 +31,55 @@ text can't be selected at all. ClipFix fixes all of that:
 ![dark theme](assets/screenshot_dark.png)
 ![light theme](assets/screenshot_light.png)
 
-## Install & run
+## Download & install
 
-Requires **Python 3.10+** and the **Tesseract** OCR engine (for the OCR features).
+**ClipFix is a real desktop application.** The code in this repository is the
+source version; GitHub Releases is where people should get normal Windows and
+Linux downloads. Once a version tag is published, the included release workflow
+builds those downloads automatically.
+
+| Platform | Download | One-time OCR requirement |
+|---|---|---|
+| Windows 10/11 | `clipfix-windows-x86_64.zip` from **Releases** | Install [Tesseract for Windows](https://github.com/UB-Mannheim/tesseract/wiki). The default `C:\\Program Files\\Tesseract-OCR` location is detected automatically. |
+| Linux x86_64 | `clipfix-linux-x86_64.tar.gz` from **Releases** | Install `tesseract-ocr` using your distribution's package manager. |
+
+After extracting the download, launch `ClipFix` (`ClipFix.exe` on Windows).
+Python is **not** required for people using these release builds. Tesseract is
+still needed for image and screen OCR; paste-and-clean works without it.
+
+> **Wayland note:** Wayland limits direct screen capture and global keyboard
+> shortcuts. ClipFix automatically tries your desktop's native screenshot tool.
+> Register **Ctrl+Shift+X** as a system shortcut that runs
+> `ClipFix --snip` to keep the screen snip action available from anywhere.
+
+## Run from source
+
+Use this only if you want to develop or test ClipFix. Python 3.10+ and Tesseract
+are required.
 
 ### Linux
 
 ```bash
-sudo apt install tesseract-ocr        # Debian/Ubuntu (Fedora: sudo dnf install tesseract)
+sudo apt install tesseract-ocr        # Fedora: sudo dnf install tesseract
 git clone <this repo> && cd clipfix
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 python main.py
 ```
-
-> **Wayland note:** on Wayland, apps can't read the screen or listen for
-> global hotkeys directly, so ClipFix does two things:
->
-> 1. **Screen capture** falls back to your desktop's native screenshot tool
->    automatically — `spectacle` (KDE Plasma, usually preinstalled), `grim`
->    (Hyprland/Sway), or `gnome-screenshot` (GNOME).
-> 2. **The Ctrl+Shift+X hotkey** should be registered as a system shortcut
->    that runs `python main.py --snip`. Thanks to ClipFix's single-instance
->    socket, that command triggers the already-running app (or starts it
->    in the tray). On KDE Plasma:
->    *System Settings → Keyboard → Shortcuts → Add New → Command*, enter
->    `/path/to/clipfix/.venv/bin/python /path/to/clipfix/main.py --snip`,
->    then assign **Ctrl+Shift+X**.
->
-> On X11 sessions (and Windows) none of this is needed — the built-in
-> global hotkey and capture just work.
 
 ### Windows
 
-1. Install [Python](https://www.python.org/downloads/) (tick *Add to PATH*).
-2. Install [Tesseract for Windows](https://github.com/UB-Mannheim/tesseract/wiki)
-   — the default location `C:\Program Files\Tesseract-OCR` is auto-detected.
-3. Then:
-
 ```bat
 git clone <this repo> && cd clipfix
+py -m venv .venv
+.venv\Scripts\activate
 python -m pip install -r requirements.txt
 python main.py
 ```
+
+Install [Tesseract for Windows](https://github.com/UB-Mannheim/tesseract/wiki)
+before using image or screen OCR.
 
 ### Optional: Math OCR (∑ Math mode)
 
@@ -159,14 +166,33 @@ Whole paragraphs or multiple equations confuse the model.
 python -m pytest tests/
 ```
 
-## Build a standalone executable (optional)
+## Create releases
+
+The repository includes a native build script and a GitHub Actions release
+workflow. PyInstaller creates binaries for the **current operating system**, so
+build Windows on Windows and Linux on Linux.
 
 ```bash
-python -m pip install pyinstaller
-pyinstaller --noconsole --name ClipFix --onefile main.py
+python -m pip install -r requirements.txt -r requirements-build.txt
+python build.py
 ```
 
-(Tesseract still needs to be installed separately on the target machine.)
+The native executable is written to `dist/ClipFix` (`dist/ClipFix.exe` on
+Windows). Tesseract remains a separate system dependency for OCR.
+
+To publish installers automatically through GitHub, push the changed files and
+then create a version tag:
+
+```bash
+git add .
+git commit -m "Prepare ClipFix v1.1.0"
+git push origin main
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+GitHub will build both platforms and attach the `.zip` and `.tar.gz` downloads
+to a new **Releases** page.
 
 ## License
 
