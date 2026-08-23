@@ -74,21 +74,3 @@ jobs:
           path: clipfix-*.tar.gz
           if-no-files-found: error
 
-  publish:
-    name: Publish GitHub release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Download release files
-        uses: actions/download-artifact@v4
-        with:
-          pattern: clipfix-*
-          path: release
-          merge-multiple: true
-
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" release/* --generate-notes
