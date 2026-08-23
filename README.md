@@ -8,7 +8,7 @@
 >
 > **[Download for Windows](https://github.com/wizard142/clipfix/releases/download/v1.1.1/clipfix-windows-x86_64.zip)** · **[Download for Linux](https://github.com/wizard142/clipfix/releases/download/v1.1.1/clipfix-linux-x86_64.tar.gz)**
 >
-> Extract the download and launch `ClipFix` (`ClipFix.exe` on Windows). Python is not required.
+> **This is the current build.** It includes the redesigned capture-first interface, New capture and Clear controls, improved Wayland capture, and the packaged Tesseract fix. Extract the download and launch `ClipFix` (`ClipFix.exe` on Windows). Python is not required.
 
 
 Text from PDFs, images, websites and ebooks often doesn't copy cleanly — line
@@ -40,26 +40,11 @@ text can't be selected at all. ClipFix fixes all of that:
 ![dark theme](assets/screenshot_dark.png)
 ![light theme](assets/screenshot_light.png)
 
-## Download & install
+## OCR requirement
 
-**ClipFix is a real desktop application.** The code in this repository is the
-source version; GitHub Releases is where people should get normal Windows and
-Linux downloads. Once a version tag is published, the included release workflow
-builds those downloads automatically.
+Screen and image OCR use the local [Tesseract OCR engine](https://github.com/tesseract-ocr/tesseract). It is the only separate requirement for OCR: install [Tesseract for Windows](https://github.com/UB-Mannheim/tesseract/wiki) on Windows, or install `tesseract` through your Linux distribution’s package manager. Paste & Clean works without Tesseract.
 
-| Platform | Download | One-time OCR requirement |
-|---|---|---|
-| Windows 10/11 | `clipfix-windows-x86_64.zip` from **Releases** | Install [Tesseract for Windows](https://github.com/UB-Mannheim/tesseract/wiki). The default `C:\\Program Files\\Tesseract-OCR` location is detected automatically. |
-| Linux x86_64 | `clipfix-linux-x86_64.tar.gz` from **Releases** | Install `tesseract-ocr` using your distribution's package manager. |
-
-After extracting the download, launch `ClipFix` (`ClipFix.exe` on Windows).
-Python is **not** required for people using these release builds. Tesseract is
-still needed for image and screen OCR; paste-and-clean works without it.
-
-> **Wayland note:** Wayland limits direct screen capture and global keyboard
-> shortcuts. ClipFix automatically tries your desktop's native screenshot tool.
-> Register **Ctrl+Shift+X** as a system shortcut that runs
-> `ClipFix --snip` to keep the screen snip action available from anywhere.
+> **Wayland note:** Wayland limits direct screen capture and global keyboard shortcuts. ClipFix uses your desktop's native screenshot tool where needed. On Plasma, register **Ctrl+Shift+X** as a system shortcut that runs `ClipFix --snip` if you want the shortcut to work everywhere.
 
 ## Run from source
 
@@ -175,33 +160,14 @@ Whole paragraphs or multiple equations confuse the model.
 python -m pytest tests/
 ```
 
-## Create releases
+## Building from source
 
-The repository includes a native build script and a GitHub Actions release
-workflow. PyInstaller creates binaries for the **current operating system**, so
-build Windows on Windows and Linux on Linux.
+This section is only for contributors. Install the build requirements and run `python build.py`; it creates `dist/ClipFix` on Linux or `dist/ClipFix.exe` on Windows.
 
 ```bash
 python -m pip install -r requirements.txt -r requirements-build.txt
 python build.py
 ```
-
-The native executable is written to `dist/ClipFix` (`dist/ClipFix.exe` on
-Windows). Tesseract remains a separate system dependency for OCR.
-
-To publish installers automatically through GitHub, push the changed files and
-then create a version tag:
-
-```bash
-git add .
-git commit -m "Prepare ClipFix v1.1.0"
-git push origin main
-git tag v1.1.0
-git push origin v1.1.0
-```
-
-GitHub will build both platforms and attach the `.zip` and `.tar.gz` downloads
-to a new **Releases** page.
 
 ## License
 
